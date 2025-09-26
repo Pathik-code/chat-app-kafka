@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kafka Group Chat</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+        .chat-container {
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            margin: 20px auto;
+            max-width: 1200px;
+        }
+        .sidebar {
+            background: #f8f9fa;
+            border-radius: 15px 0 0 15px;
+            min-height: 600px;
+        }
+        .chat-area {
+            border-radius: 0 15px 15px 0;
+            min-height: 600px;
+        }
+        .group-item {
+            cursor: pointer;
+            padding: 10px;
+            border-radius: 8px;
+            margin: 5px 0;
+            transition: all 0.3s;
+        }
+        .group-item:hover, .group-item.active {
+            background: #007bff;
+            color: white;
+        }
+        .message-container {
+            max-height: 400px;
+            overflow-y: auto;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+        .message {
+            margin: 10px 0;
+            padding: 10px;
+            border-radius: 10px;
+            max-width: 80%;
+        }
+        .message.own {
+            background: #007bff;
+            color: white;
+            margin-left: auto;
+            text-align: right;
+        }
+        .message.other {
+            background: #e9ecef;
+            margin-right: auto;
+        }
+        .user-info {
+            background: #28a745;
+            color: white;
+            padding: 15px;
+            border-radius: 15px 0 0 0;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            margin-left: 10px;
+        }
+        .online { background: #28a745; color: white; }
+        .offline { background: #6c757d; color: white; }
+    </style>
+</head>
+<body>
+    <div class="container-fluid">
+        <!-- Login Modal -->
+        <div class="modal fade" id="loginModal" tabindex="-1" data-bs-backdrop="static">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header bg-primary text-white">
+                        <h5 class="modal-title"><i class="fas fa-user"></i> Join Chat</h5>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group mb-3">
+                            <label for="userName" class="form-label">Your Name</label>
+                            <input type="text" class="form-control" id="userName" placeholder="Enter your name">
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-primary" onclick="registerUser()">
+                            <i class="fas fa-sign-in-alt"></i> Join Chat
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Chat Container -->
+        <div class="chat-container" id="chatContainer" style="display: none;">
+            <div class="row g-0">
+                <!-- Sidebar -->
+                <div class="col-md-4 sidebar">
+                    <div class="user-info">
+                        <h6 class="mb-0">
+                            <i class="fas fa-user-circle"></i> 
+                            <span id="currentUserName"></span>
+                            <span class="status-badge online">Online</span>
+                        </h6>
+                    </div>
+                    
+                    <div class="p-3">
+                        <!-- Create Group Button -->
+                        <button class="btn btn-success w-100 mb-3" onclick="showCreateGroupModal()">
+                            <i class="fas fa-plus"></i> Create Group
+                        </button>
+                        
+                        <!-- Groups List -->
+                        <h6><i class="fas fa-users"></i> Groups</h6>
+                        <div id="groupsList">
+                            <!-- Groups will be loaded here -->
+                        </div>
+                        
+                        <!-- Available Groups -->
+                        <h6 class="mt-4"><i class="fas fa-search"></i> Join Groups</h6>
+                        <div id="availableGroups">
+                            <!-- Available groups will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Chat Area -->
+                <div class="col-md-8 chat-area">
+                    <div id="welcomeScreen" class="d-flex align-items-center justify-content-center h-100">
+                        <div class="text-center">
+                            <i class="fas fa-comments fa-4x text-muted mb-3"></i>
+                            <h4 class="text-muted">Welcome to Kafka Group Chat!</h4>
+                            <p class="text-muted">Create or join a group to start chatting</p>
+                        </div>
+                    </div>
+                    
+                    <div id="chatScreen" style="display: none;">
+                        <!-- Chat Header -->
+                        <div class="p-3 border-bottom">
+                            <h5 class="mb-0">
+                                <i class="fas fa-users"></i> 
+                                <span id="currentGroupName"></span>
+                                <small class="text-muted ms-2">
+                                    <span id="memberCount"></span> members
+                                </small>
+                            </h5>
+                        </div>
+                        
+                        <!-- Messages Area -->
+                        <div class="message-container" id="messagesContainer">
+                            <!-- Messages will appear here -->
+                        </div>
+                        
+                        <!-- Message Input -->
+                        <div class="p-3 border-top">
+                            <div class="input-group">
+                                <input type="text" class="form-control" id="messageInput" 
+                                       placeholder="Type your message..." onkeypress="handleEnterKey(event)">
+                                <button class="btn btn-primary" onclick="sendMessage()">
+                                    <i class="fas fa-paper-plane"></i> Send
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Create Group Modal -->
+    <div class="modal fade" id="createGroupModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-success text-white">
+                    <h5 class="modal-title"><i class="fas fa-users"></i> Create New Group</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="groupName" class="form-label">Group Name</label>
+                        <input type="text" class="form-control" id="groupName" placeholder="Enter group name">
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="button" class="btn btn-success" onclick="createGroup()">
+                        <i class="fas fa-plus"></i> Create Group
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script>
+        // Global variables
+        let socket;
+        let currentUser = null;
+        let currentGroup = null;
+        let userGroups = [];
+
+        // Initialize socket connection
+        function initSocket() {
+            socket = io();
+            
+            socket.on('connect', () => {
+                console.log('Connected to server');
+            });
+
+            socket.on('user_registered', (data) => {
+                currentUser = data;
+                document.getElementById('currentUserName').textContent = data.name;
+                loadGroups();
+                showChatContainer();
+            });
+
+            socket.on('group_created', (data) => {
+                userGroups.push(data);
+                loadGroups();
+                joinGroup(data.group_id);
+                closeModal('createGroupModal');
+            });
+
+            socket.on('joined_group', (data) => {
+                currentGroup = data;
+                showChatScreen();
+                loadMessages(data.messages);
+            });
+
+            socket.on('new_message', (message) => {
+                if (currentGroup && message.group_id === currentGroup.group_id) {
+                    displayMessage(message);
+                }
+            });
+
+            socket.on('user_joined_group', (data) => {
+                if (currentGroup && data.group_id === currentGroup.group_id) {
+                    showSystemMessage(`${data.user_name} joined the group`);
+                }
+            });
+
+            socket.on('user_left_group', (data) => {
+                if (currentGroup && data.group_id === currentGroup.group_id) {
+                    showSystemMessage(`${data.user_name} left the group`);
+                }
+            });
+
+            socket.on('groups_list', (data) => {
+                displayAvailableGroups(data.groups);
+            });
+
+            socket.on('error', (data) => {
+                alert('Error: ' + data.message);
+            });
+        }
+
+        // Register user
+        function registerUser() {
+            const userName = document.getElementById('userName').value.trim();
+            if (!userName) {
+                alert('Please enter your name');
+                return;
+            }
+
+            socket.emit('register_user', { name: userName });
+        }
+
+        // Show chat container
+        function showChatContainer() {
+            document.getElementById('loginModal').style.display = 'none';
+            document.getElementById('chatContainer').style.display = 'block';
+            
+            // Hide bootstrap modal backdrop
+            const backdrop = document.querySelector('.modal-backdrop');
+            if (backdrop) backdrop.remove();
+        }
+
+        // Load groups
+        function loadGroups() {
+            socket.emit('get_groups');
+        }
+
+        // Display available groups
+        function displayAvailableGroups(groups) {
+            const container = document.getElementById('availableGroups');
+            container.innerHTML = '';
+
+            groups.forEach(group => {
+                const isMyGroup = userGroups.some(ug => ug.group_id === group.group_id);
+                if (!isMyGroup) {
+                    const groupElement = document.createElement('div');
+                    groupElement.className = 'group-item';
+                    groupElement.innerHTML = `
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div>
+                                <strong>${group.name}</strong>
+                                <br><small class="text-muted">${group.member_count} members</small>
+                            </div>
+                            <button class="btn btn-sm btn-outline-primary" onclick="joinGroup('${group.group_id}')">
+                                Join
+                            </button>
+                        </div>
+                    `;
+                    container.appendChild(groupElement);
+                }
+            });
+        }
+
+        // Show create group modal
+        function showCreateGroupModal() {
+            const modal = new bootstrap.Modal(document.getElementById('createGroupModal'));
+            modal.show();
+        }
+
+        // Create group
+        function createGroup() {
+            const groupName = document.getElementById('groupName').value.trim();
+            if (!groupName) {
+                alert('Please enter group name');
+                return;
+            }
+
+            socket.emit('create_group', {
+                user_id: currentUser.user_id,
+                group_name: groupName
+            });
+
+            document.getElementById('groupName').value = '';
+        }
+
+        // Join group
+        function joinGroup(groupId) {
+            socket.emit('join_group', {
+                user_id: currentUser.user_id,
+                group_id: groupId
+            });
+        }
+
+        // Show chat screen
+        function showChatScreen() {
+            document.getElementById('welcomeScreen').style.display = 'none';
+            document.getElementById('chatScreen').style.display = 'block';
+            document.getElementById('currentGroupName').textContent = currentGroup.name;
+            document.getElementById('memberCount').textContent = currentGroup.members.length;
+            document.getElementById('messageInput').focus();
+        }
+
+        // Load messages
+        function loadMessages(messages) {
+            const container = document.getElementById('messagesContainer');
+            container.innerHTML = '';
+            messages.forEach(message => {
+                displayMessage(message);
+            });
+        }
+
+        // Display message
+        function displayMessage(message) {
+            const container = document.getElementById('messagesContainer');
+            const messageDiv = document.createElement('div');
+            
+            const isOwn = message.user_id === currentUser.user_id;
+            messageDiv.className = `message ${isOwn ? 'own' : 'other'}`;
+            
+            messageDiv.innerHTML = `
+                <div>
+                    <strong>${isOwn ? 'You' : message.user_name}</strong>
+                    <small class="text-muted ms-2">${message.formatted_time}</small>
+                </div>
+                <div>${message.message}</div>
+            `;
+            
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Show system message
+        function showSystemMessage(text) {
+            const container = document.getElementById('messagesContainer');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'text-center text-muted my-2';
+            messageDiv.innerHTML = `<small><i class="fas fa-info-circle"></i> ${text}</small>`;
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // Send message
+        function sendMessage() {
+            const messageInput = document.getElementById('messageInput');
+            const message = messageInput.value.trim();
+            
+            if (!message || !currentGroup) return;
+
+            socket.emit('send_message', {
+                user_id: currentUser.user_id,
+                group_id: currentGroup.group_id,
+                message: message
+            });
+
+            messageInput.value = '';
+        }
+
+        // Handle enter key
+        function handleEnterKey(event) {
+            if (event.key === 'Enter') {
+                sendMessage();
+            }
+        }
+
+        // Close modal
+        function closeModal(modalId) {
+            const modal = bootstrap.Modal.getInstance(document.getElementById(modalId));
+            if (modal) modal.hide();
+        }
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', function() {
+            initSocket();
+            
+            // Show login modal
+            const loginModal = new bootstrap.Modal(document.getElementById('loginModal'));
+            loginModal.show();
+        });
+    </script>
+</body>
+</html>

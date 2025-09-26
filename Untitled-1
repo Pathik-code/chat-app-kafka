@@ -1,0 +1,15 @@
+kafka-docker/
+├── Dockerfile
+├── docker-compose.yml
+├── config/
+│   ├── server.properties
+│   ├── zookeeper.properties
+│   └── log4j.properties
+├── scripts/
+│   ├── start-kafka.sh
+│   ├── create-topics.sh
+│   └── health-check.sh
+├── data/
+│   ├── kafka/
+│   └── zookeeper/
+└── logs/
