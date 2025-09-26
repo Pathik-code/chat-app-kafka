@@ -490,4 +490,4 @@ For support, email your-email@example.com or create an issue in the GitHub repos
 
 ---
 
-**Built with ❤️ for the data engineering community**
+**Built with ❤️ for the data engineering community**# chat-app-kafka
